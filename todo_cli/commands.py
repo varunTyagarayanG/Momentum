@@ -10,24 +10,37 @@ from .reminders import notify_windows, tasks_starting_now, upcoming_within
 PRIORITY_POINTS = {"high": 3, "medium": 2, "low": 1}
 
 # ---- Core task ops ----
+from datetime import datetime
+from typing import Optional
+
 def add_task(task: str, timerange: Optional[str], priority: str, remind: bool):
     data = load_data()
+    now_time = now()  # assuming you already have a `now()` util
+    created_at = str(now_time)
+
+    # Attach today's date to timerange if provided
+    if timerange:
+        today_date = datetime.now().strftime("%d/%m/%Y")
+        timerange = f"{today_date} {timerange}"
+
     new_task = {
         "task": task,
-        "date": str(now()),
-        "timerange": timerange,
-        "priority": priority,
+        "date": created_at,
+        "timerange": timerange if timerange else "-",
+        "priority": priority,   # keep as-is
         "status": "pending",
         "remind": bool(remind),
     }
+
     data["tasks"].append(new_task)
     data["history"].append({
         "task": task,
-        "action": "added",
-        "time": str(now()),
-        "timerange": timerange,
-        "priority": priority
+        "action": "ADDED",
+        "time": created_at,
+        "timerange": timerange if timerange else "-",
+        "priority": priority    # keep as-is
     })
+
     save_data(data)
 
 def mark_done(num: int, git_commit: bool):
@@ -208,20 +221,28 @@ def digest_cmd():
     data = load_data()
     today = date.today()
     timeline = []
+
     for t in data["tasks"]:
         tr = t.get("timerange")
-        if not tr: 
+        if not tr or tr == "-":
             continue
+
         rng = parse_time_range(tr)
-        if not rng: 
+        if not rng:
             continue
+
         start, end = rng
+
+        # Accept tasks if their start date is today
         if start.date() == today:
             timeline.append((start, t))
+
     timeline.sort(key=lambda x: x[0])
+
     from rich.console import Console
     Console().print("Today's Agenda")
     show_tasks([t for _, t in timeline], "Time-bound Tasks")
+
     pending = [t for t in data["tasks"] if t.get("status") != "done"]
     Console().print(f"Pending tasks (all): {len(pending)}")
 

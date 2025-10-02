@@ -35,4 +35,4 @@ def restore_from_backup() -> bool:
             backup = json.load(f)
         save_data(backup)
         return True
-    return False
+    return False    
